@@ -17,6 +17,7 @@ Ports carried: `contracts.Memory` and `contracts.Orchestrator`, unary via
 ## Install
 
 ```bash
+go env -w GOPRIVATE=github.com/Herrscherd/*
 go get github.com/Herrscherd/herrscher-transport
 ```
 
