@@ -96,7 +96,7 @@ func (c TLSConfig) ServerCredentials() (credentials.TransportCredentials, error)
 		Certificates: []tls.Certificate{cert},
 		ClientCAs:    pool,
 		ClientAuth:   tls.RequireAndVerifyClientCert,
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   tls.VersionTLS13,
 	}), nil
 }
 
@@ -113,6 +113,6 @@ func (c TLSConfig) ClientCredentials() (credentials.TransportCredentials, error)
 	return credentials.NewTLS(&tls.Config{
 		Certificates: []tls.Certificate{cert},
 		RootCAs:      pool,
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   tls.VersionTLS13,
 	}), nil
 }
