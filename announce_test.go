@@ -208,6 +208,9 @@ func TestWatchAnnouncementsUnsubscribeStopsDelivery(t *testing.T) {
 	if err := sub.Unsubscribe(); err != nil {
 		t.Fatalf("unsubscribe: %v", err)
 	}
+	if sub.IsValid() {
+		t.Fatal("subscription still valid after unsubscribe")
+	}
 	if err := Announce(nc, sampleAnnouncement(), testKey(t)); err != nil {
 		t.Fatalf("announce: %v", err)
 	}
