@@ -51,7 +51,7 @@ has a router, so call it once per server, before `Serve`. After `Serve`, grpc
 exits the process on the registration instead of returning an error.
 `RegisterMemorySkeleton`
 and `RegisterOrchestratorSkeleton` return `ErrPortRegistered` when their port is
-already registered on the router. `DialMemory(ctx, entry, creds)` returns a
+already registered on the router. `DialMemory(ctx, addr, creds)` returns a
 `contracts.Memory` proxy that owns its connection and releases it on `Close`.
 
 Adding a method never touches the `.proto`. The method name and a JSON argument
@@ -134,14 +134,14 @@ stream, and each answer goes back up the same stream, correlated by request ID.
 
 ## Discovery and trust
 
-A plugin publishes an `Announcement` (its manifest, gRPC address and instance
-id) on `plugins.announce` with `Announce(conn, ann, key)`. The announcement is
-sealed in an envelope: its body is authenticated with HMAC-SHA256 under an
-`AnnounceKey` that the host and its plugin processes share, and stamped with
-its issue time. The key is built by `ParseAnnounceKey` from at least 32 bytes
-that are not all zero, generated with `crypto/rand`: a guessable secret lets
-anyone forge an announcement. `AnnounceKey` prints as a fixed mask under `fmt`
-and `log/slog`, so its bytes never reach a log.
+A plugin publishes an `Announcement` (its kind, category, gRPC address and
+instance id) on `plugins.announce` with `Announce(conn, ann, key)`. The
+announcement is sealed in an envelope: its body is authenticated with
+HMAC-SHA256 under an `AnnounceKey` that the host and its plugin processes share,
+and stamped with its issue time. The key is built by `ParseAnnounceKey` from at
+least 32 bytes that are not all zero, generated with `crypto/rand`: a guessable
+secret lets anyone forge an announcement. `AnnounceKey` prints as a fixed mask
+under `fmt` and `log/slog`, so its bytes never reach a log.
 
 A watcher checks each message in this order, and a message that fails a check
 goes no further:
@@ -161,23 +161,16 @@ goes no further:
 messages that pass all four checks to `onAnnouncement`. It returns the
 `*nats.Subscription`, which stops delivery when unsubscribed.
 
-`RemoteRegistry` is the second gate, and it fails closed. `NewRemoteRegistry()`
-refuses every announcement until `WithAddrAllow(fn)` supplies an address
-allowlist. `(*RemoteRegistry).Watch(conn, key, onRejected)` subscribes the
-registry itself: it authenticates each message under the key before its address
-reaches the allowlist, and records only the announcements that pass both. An
-address allowlist alone does not identify a plugin: a plugin-host listens on an
-ephemeral port by default, and any local process can bind a loopback port, so a
-loopback allowlist is never the only gate. The authenticated key is what
-identifies a plugin.
+Every other message goes to `onRejected` exactly once, with one of the errors
+above. Both hooks run on the NATS subscription goroutine, one call per message,
+so they must return quickly. Both are required (`ErrNilHook`), and so is a
+non-zero key (`ErrNoAnnounceKey`). `Announce` refuses the zero key too.
 
-Every message that is not recorded or delivered goes to `onRejected` exactly
-once, with one of the errors above or with `ErrUnusableAnnouncement` (no
-instance id, no category, or no `host:port` address) or `ErrAddrRefused` (the
-allowlist refuses the address). Both hooks run on the NATS subscription
-goroutine, one call per message, so they must return quickly. Both are required
-(`ErrNilHook`), and so is a non-zero key (`ErrNoAnnounceKey`), on `Watch` and
-`WatchAnnouncements` alike. `Announce` refuses the zero key too.
+Which announced addresses to dial is the host's decision, and the transport
+checks only that a dial without credentials stays on loopback. An address
+allowlist alone does not identify a plugin: a plugin-host listens on an
+ephemeral port by default, and any local process can bind a loopback port. The
+authenticated key is what identifies a plugin.
 
 NATS core pub-sub has no replay, so the publisher re-announces periodically.
 Hosts and plugins on different machines must keep their clocks within

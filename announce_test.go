@@ -62,7 +62,8 @@ func otherKey(tb testing.TB) AnnounceKey {
 
 func sampleAnnouncement() Announcement {
 	return Announcement{
-		Manifest:   contracts.Manifest{Kind: "sqlite", Category: contracts.CategoryMemory},
+		Kind:       "sqlite",
+		Category:   contracts.CategoryMemory,
 		GrpcAddr:   "127.0.0.1:50111",
 		InstanceID: "abc",
 	}
@@ -113,7 +114,7 @@ func TestAnnounceWatch(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatalf("no announcement within %s: %v", announceWait, ctx.Err())
 	}
-	if a.Manifest.Kind != "sqlite" || a.GrpcAddr != "127.0.0.1:50111" {
+	if a.Kind != "sqlite" || a.GrpcAddr != "127.0.0.1:50111" {
 		t.Fatalf("bad announcement: %+v", a)
 	}
 }
@@ -191,6 +192,38 @@ func TestWatchAnnouncementsRejectsUnsignedPublish(t *testing.T) {
 	}
 }
 
+func TestWatchAnnouncementsUnsubscribeStopsDelivery(t *testing.T) {
+	nc := runNATS(t)
+	ctx, cancel := context.WithTimeout(t.Context(), announceWait)
+	defer cancel()
+	stopped := make(chan Announcement, 1)
+	live := make(chan Announcement, 1)
+	sub, err := WatchAnnouncements(nc, testKey(t), func(a Announcement) { stopped <- a }, func(error) {})
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if _, err := WatchAnnouncements(nc, testKey(t), func(a Announcement) { live <- a }, func(error) {}); err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if err := sub.Unsubscribe(); err != nil {
+		t.Fatalf("unsubscribe: %v", err)
+	}
+	if sub.IsValid() {
+		t.Fatal("subscription still valid after unsubscribe")
+	}
+	if err := Announce(nc, sampleAnnouncement(), testKey(t)); err != nil {
+		t.Fatalf("announce: %v", err)
+	}
+	select {
+	case <-live:
+	case <-ctx.Done():
+		t.Fatalf("the live watch got nothing within %s: %v", announceWait, ctx.Err())
+	}
+	if len(stopped) != 0 {
+		t.Fatal("announcement delivered after unsubscribe")
+	}
+}
+
 func TestParseAnnounceKeyRefusesShortSecret(t *testing.T) {
 	if _, err := ParseAnnounceKey(bytes.Repeat([]byte{1}, 31)); !errors.Is(err, ErrWeakAnnounceKey) {
 		t.Fatalf("31 bytes: want ErrWeakAnnounceKey, got %v", err)
@@ -260,7 +293,7 @@ func TestOpenAnnouncementAcceptsFreshSealedAnnouncement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if got.InstanceID != "abc" || got.GrpcAddr != "127.0.0.1:50111" || got.Manifest.Kind != "sqlite" {
+	if got.InstanceID != "abc" || got.GrpcAddr != "127.0.0.1:50111" || got.Kind != "sqlite" {
 		t.Fatalf("bad announcement: %+v", got)
 	}
 }

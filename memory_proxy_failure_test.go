@@ -40,7 +40,7 @@ func TestDialMemoryCloseReleasesConn(t *testing.T) {
 	serveInBackground(t, s, lis)
 	t.Cleanup(s.Stop)
 
-	mem, err := DialMemory(context.Background(), RemoteEntry{GrpcAddr: lis.Addr().String()}, nil)
+	mem, err := DialMemory(context.Background(), lis.Addr().String(), nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
