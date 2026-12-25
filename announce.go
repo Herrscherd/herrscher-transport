@@ -29,11 +29,12 @@ const (
 	decimalBase       = 10
 )
 
-// Announcement is what a plugin process publishes at boot: its manifest
-// (verbatim contracts.Manifest), where to reach its gRPC server, and a
-// per-process identity.
+// Announcement is what a plugin process publishes at boot: the kind and category
+// of the plugin it serves, where to reach its gRPC server, and a per-process
+// identity.
 type Announcement struct {
-	Manifest   contracts.Manifest
+	Kind       string
+	Category   contracts.Category
 	GrpcAddr   string
 	InstanceID string
 }
@@ -73,10 +74,6 @@ func (k AnnounceKey) GoString() string { return k.String() }
 // LogValue returns the same fixed mask as String, so that log/slog never
 // records the secret.
 func (k AnnounceKey) LogValue() slog.Value { return slog.StringValue(k.String()) }
-
-func (a Announcement) entry() RemoteEntry {
-	return RemoteEntry(a)
-}
 
 type announceEnvelope struct {
 	IssuedAtUnixNano int64  `json:"issued_at_unix_nano"`
@@ -176,10 +173,6 @@ func Announce(conn *nats.Conn, ann Announcement, key AnnounceKey) error {
 // subscription, which stops delivery when unsubscribed, or the NATS subscribe
 // error.
 func WatchAnnouncements(conn *nats.Conn, key AnnounceKey, onAnnouncement func(Announcement), onRejected func(error)) (*nats.Subscription, error) {
-	return subscribeAnnouncements(conn, key, onAnnouncement, onRejected)
-}
-
-func subscribeAnnouncements(conn *nats.Conn, key AnnounceKey, onAnnouncement func(Announcement), onRejected func(error)) (*nats.Subscription, error) {
 	if onAnnouncement == nil || onRejected == nil {
 		return nil, ErrNilHook
 	}

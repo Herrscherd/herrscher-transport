@@ -62,7 +62,8 @@ func otherKey(tb testing.TB) AnnounceKey {
 
 func sampleAnnouncement() Announcement {
 	return Announcement{
-		Manifest:   contracts.Manifest{Kind: "sqlite", Category: contracts.CategoryMemory},
+		Kind:       "sqlite",
+		Category:   contracts.CategoryMemory,
 		GrpcAddr:   "127.0.0.1:50111",
 		InstanceID: "abc",
 	}
@@ -113,7 +114,7 @@ func TestAnnounceWatch(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatalf("no announcement within %s: %v", announceWait, ctx.Err())
 	}
-	if a.Manifest.Kind != "sqlite" || a.GrpcAddr != "127.0.0.1:50111" {
+	if a.Kind != "sqlite" || a.GrpcAddr != "127.0.0.1:50111" {
 		t.Fatalf("bad announcement: %+v", a)
 	}
 }
@@ -260,7 +261,7 @@ func TestOpenAnnouncementAcceptsFreshSealedAnnouncement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if got.InstanceID != "abc" || got.GrpcAddr != "127.0.0.1:50111" || got.Manifest.Kind != "sqlite" {
+	if got.InstanceID != "abc" || got.GrpcAddr != "127.0.0.1:50111" || got.Kind != "sqlite" {
 		t.Fatalf("bad announcement: %+v", got)
 	}
 }
