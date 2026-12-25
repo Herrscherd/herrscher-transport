@@ -192,6 +192,35 @@ func TestWatchAnnouncementsRejectsUnsignedPublish(t *testing.T) {
 	}
 }
 
+func TestWatchAnnouncementsUnsubscribeStopsDelivery(t *testing.T) {
+	nc := runNATS(t)
+	ctx, cancel := context.WithTimeout(t.Context(), announceWait)
+	defer cancel()
+	stopped := make(chan Announcement, 1)
+	live := make(chan Announcement, 1)
+	sub, err := WatchAnnouncements(nc, testKey(t), func(a Announcement) { stopped <- a }, func(error) {})
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if _, err := WatchAnnouncements(nc, testKey(t), func(a Announcement) { live <- a }, func(error) {}); err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if err := sub.Unsubscribe(); err != nil {
+		t.Fatalf("unsubscribe: %v", err)
+	}
+	if err := Announce(nc, sampleAnnouncement(), testKey(t)); err != nil {
+		t.Fatalf("announce: %v", err)
+	}
+	select {
+	case <-live:
+	case <-ctx.Done():
+		t.Fatalf("the live watch got nothing within %s: %v", announceWait, ctx.Err())
+	}
+	if len(stopped) != 0 {
+		t.Fatal("announcement delivered after unsubscribe")
+	}
+}
+
 func TestParseAnnounceKeyRefusesShortSecret(t *testing.T) {
 	if _, err := ParseAnnounceKey(bytes.Repeat([]byte{1}, 31)); !errors.Is(err, ErrWeakAnnounceKey) {
 		t.Fatalf("31 bytes: want ErrWeakAnnounceKey, got %v", err)

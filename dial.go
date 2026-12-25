@@ -42,9 +42,9 @@ func requireLoopback(addr string) error {
 
 // DialMemory builds a contracts.Memory proxy over the plugin's gRPC address.
 // creds selects transport security (nil = plaintext loopback). It returns the
-// context error when ctx is already done, *PlaintextDialError when creds is nil
-// and the address is not loopback, and a wrapped address error when the address
-// has no port.
+// context error when ctx is already done. When creds is nil, it also returns
+// *PlaintextDialError when the address is not loopback, and a wrapped address
+// error when the address has no port.
 func DialMemory(ctx context.Context, addr string, creds credentials.TransportCredentials) (contracts.Memory, error) {
 	conn, err := dialConn(ctx, addr, creds)
 	if err != nil {
