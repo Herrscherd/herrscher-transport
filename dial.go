@@ -55,33 +55,3 @@ func DialMemory(ctx context.Context, ann Announcement, creds credentials.Transpo
 	proxy.dialed = conn
 	return memoryWithCapabilities(proxy, ann.Memory), nil
 }
-
-// DialOrchestrator builds a contracts.Orchestrator proxy over the plugin's gRPC
-// address. It is the request/response sibling of DialMemory: the orchestrator holds
-// no per-turn stream state, so the same generic Plugin service carries it. Its
-// errors are the same as DialMemory: the context error, *PlaintextDialError, or a
-// wrapped address error.
-func DialOrchestrator(ctx context.Context, addr string, creds credentials.TransportCredentials) (contracts.Orchestrator, error) {
-	conn, err := dialConn(ctx, addr, creds)
-	if err != nil {
-		return nil, err
-	}
-	proxy := NewOrchestratorProxy(pb.NewPluginClient(conn))
-	proxy.dialed = conn
-	return proxy, nil
-}
-
-// DialBackend builds a contracts.Backend proxy over the plugin's gRPC address.
-// The backend streams turn events, so the proxy keeps the raw connection (for
-// NewStream) rather than the generated unary Plugin client. Its errors are the
-// same as DialMemory: the context error, *PlaintextDialError, or a wrapped address
-// error.
-func DialBackend(ctx context.Context, addr string, creds credentials.TransportCredentials) (contracts.Backend, error) {
-	conn, err := dialConn(ctx, addr, creds)
-	if err != nil {
-		return nil, err
-	}
-	proxy := NewBackendProxy(conn)
-	proxy.dialed = conn
-	return proxy, nil
-}

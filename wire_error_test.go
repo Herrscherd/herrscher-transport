@@ -25,7 +25,7 @@ func (b *budgetMem) Record(_ context.Context, n contracts.Node) error {
 func TestTypedErrorSurvivesTheWire(t *testing.T) {
 	lis := bufconn.Listen(1 << 20)
 	s := grpc.NewServer()
-	registerMemory(t, newRouter(t, s), &budgetMem{})
+	RegisterMemorySkeleton(s, &budgetMem{})
 	serveInBackground(t, s, lis)
 	t.Cleanup(s.Stop)
 
@@ -91,36 +91,14 @@ func TestUntypedErrorDoesNotBecomeNotExist(t *testing.T) {
 	}
 }
 
-func TestBudgetAndApprovalWinOverNotExist(t *testing.T) {
-	cases := []struct {
-		name string
-		err  error
-		kept func(error) bool
-	}{
-		{
-			name: "budget",
-			err:  fmt.Errorf("%w: %w", &contracts.BudgetError{Key: "facts/x", Runes: 900, Limit: 400}, fs.ErrNotExist),
-			kept: func(got error) bool {
-				var budget *contracts.BudgetError
-				return errors.As(got, &budget)
-			},
-		},
-		{
-			name: "approval",
-			err:  fmt.Errorf("%w: %w", ErrTooManyApprovals, fs.ErrNotExist),
-			kept: func(got error) bool { return errors.Is(got, ErrTooManyApprovals) },
-		},
+func TestBudgetWinsOverNotExist(t *testing.T) {
+	res, err := fail(fmt.Errorf("%w: %w", &contracts.BudgetError{Key: "facts/x", Runes: 900, Limit: 400}, fs.ErrNotExist))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			res, err := fail(tc.err)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := decodeWireError(res.JsonPayload, res.Error)
-			if !tc.kept(got) || errors.Is(got, fs.ErrNotExist) {
-				t.Fatalf("one kind per error: %s must win over not_exist, got %T (%v)", tc.name, got, got)
-			}
-		})
+	got := decodeWireError(res.JsonPayload, res.Error)
+	var budget *contracts.BudgetError
+	if !errors.As(got, &budget) || errors.Is(got, fs.ErrNotExist) {
+		t.Fatalf("one kind per error: the budget must win over not_exist, got %T (%v)", got, got)
 	}
 }

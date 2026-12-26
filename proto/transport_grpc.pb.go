@@ -26,7 +26,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// Plugin is the single generic service for every contracts port. The method
+// Plugin is the generic service that carries a contracts port. The method
 // name and JSON-encoded args travel inside the envelope, so contracts stays
 // the sole source of truth for types.
 type PluginClient interface {
@@ -55,7 +55,7 @@ func (c *pluginClient) Call(ctx context.Context, in *MethodEnvelope, opts ...grp
 // All implementations must embed UnimplementedPluginServer
 // for forward compatibility.
 //
-// Plugin is the single generic service for every contracts port. The method
+// Plugin is the generic service that carries a contracts port. The method
 // name and JSON-encoded args travel inside the envelope, so contracts stays
 // the sole source of truth for types.
 type PluginServer interface {

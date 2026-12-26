@@ -78,3 +78,20 @@ func TestMemorySkeletonRejectsShortArgTuple(t *testing.T) {
 		t.Fatal("want a short Recall tuple rejected, got a silent depth-0 recall")
 	}
 }
+
+func TestMemorySkeletonRejectsAnotherPort(t *testing.T) {
+	fake := &fakeMem{}
+	srv := &memoryServer{real: fake}
+	args := mustMarshal(t, []any{contracts.Node{Key: "sessions/x"}})
+	res, err := srv.Call(context.Background(),
+		&pb.MethodEnvelope{Port: "nope", Method: "Record", JsonPayload: args})
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if want := `transport: unknown port "nope"`; res.Error != want {
+		t.Fatalf("call to another port: got %q, want %q", res.Error, want)
+	}
+	if fake.recorded.Key != "" {
+		t.Fatalf("a call to another port reached the memory: %+v", fake.recorded)
+	}
+}

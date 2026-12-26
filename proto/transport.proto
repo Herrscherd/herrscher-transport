@@ -4,7 +4,7 @@ package herrscher.transport.v1;
 
 option go_package = "github.com/Herrscherd/herrscher-transport/proto;transportpb";
 
-// Plugin is the single generic service for every contracts port. The method
+// Plugin is the generic service that carries a contracts port. The method
 // name and JSON-encoded args travel inside the envelope, so contracts stays
 // the sole source of truth for types.
 service Plugin {
