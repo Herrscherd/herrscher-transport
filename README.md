@@ -51,14 +51,51 @@ has a router, so call it once per server, before `Serve`. After `Serve`, grpc
 exits the process on the registration instead of returning an error.
 `RegisterMemorySkeleton`
 and `RegisterOrchestratorSkeleton` return `ErrPortRegistered` when their port is
-already registered on the router. `DialMemory(ctx, addr, creds)` returns a
+already registered on the router. `DialMemory(ctx, ann, creds)` returns a
 `contracts.Memory` proxy that owns its connection and releases it on `Close`.
+The proxy only satisfies the optional memory capabilities the announcement
+declares (see [Memory capabilities](#memory-capabilities)).
 
 Adding a method never touches the `.proto`. The method name and a JSON argument
 tuple ride inside `MethodEnvelope`.
 
 `ResultEnvelope.error` is an in-band domain error. A peer being down surfaces as
 the gRPC error instead.
+
+## Memory capabilities
+
+A memory plugin may implement optional capabilities beyond `contracts.Memory`.
+The transport relays these memory capabilities:
+
+- `contracts.Provisioner` (`EnsureProject`, `EnsureAgent`)
+- `contracts.Locator` (`Locate`)
+- `contracts.Deleter` (`Delete`)
+
+Orchestrator and backend capabilities are not relayed.
+
+A plugin declares what its memory implements with `MemoryCapabilitiesOf`, which
+reads the type assertions on the instance:
+
+```go
+ann := transport.Announcement{
+	Kind:     transport.PortMemory,
+	GrpcAddr: addr,
+	Memory:   transport.MemoryCapabilitiesOf(real),
+}
+```
+
+The announcement is sealed and carries the up-to-date declaration. A watcher
+that opens it and dials with `DialMemory(ctx, ann, creds)` gets a proxy that
+satisfies exactly the declared capabilities. An announcement carrying a
+capability the transport does not know is refused with `ErrMalformedAnnouncement`.
+
+The `capabilitygen` tool generates `MemoryCapabilitiesOf` and the proxy
+combinations from the `-capability` flags of the directive in `doc.go`. Adding a
+capability means adding its flag and its hand-written type in
+`memory_capabilities.go`, which fails to compile until the type exists.
+
+`Location` returned by `Locate` describes the plugin's machine. Its `File` is
+therefore not necessarily openable on the host.
 
 ## Remote approval stream
 
