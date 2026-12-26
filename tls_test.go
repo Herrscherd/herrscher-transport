@@ -169,7 +169,7 @@ func TestMTLSRoundTrip(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	mem, err := DialMemory(ctx, lis.Addr().String(), cc)
+	mem, err := DialMemory(ctx, Announcement{GrpcAddr: lis.Addr().String()}, cc)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestMTLSRejectsNoClientCert(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	mem, err := DialMemory(ctx, lis.Addr().String(), nil)
+	mem, err := DialMemory(ctx, Announcement{GrpcAddr: lis.Addr().String()}, nil)
 	if err != nil {
 		return
 	}

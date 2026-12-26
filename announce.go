@@ -30,13 +30,15 @@ const (
 )
 
 // Announcement is what a plugin process publishes at boot: the kind and category
-// of the plugin it serves, where to reach its gRPC server, and a per-process
-// identity.
+// of the plugin it serves, where to reach its gRPC server, a per-process identity,
+// and the optional capabilities of the memory it serves, as MemoryCapabilitiesOf
+// reads them. A capability the announcement does not name is not served.
 type Announcement struct {
 	Kind       string
 	Category   contracts.Category
 	GrpcAddr   string
 	InstanceID string
+	Memory     MemoryCapabilities
 }
 
 // AnnounceKey is the shared secret that authenticates announcements. Only the

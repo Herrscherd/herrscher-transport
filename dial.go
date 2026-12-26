@@ -40,19 +40,20 @@ func requireLoopback(addr string) error {
 	return &PlaintextDialError{Addr: addr}
 }
 
-// DialMemory builds a contracts.Memory proxy over the plugin's gRPC address.
-// creds selects transport security (nil = plaintext loopback). It returns the
-// context error when ctx is already done. When creds is nil, it also returns
-// *PlaintextDialError when the address is not loopback, and a wrapped address
-// error when the address has no port.
-func DialMemory(ctx context.Context, addr string, creds credentials.TransportCredentials) (contracts.Memory, error) {
-	conn, err := dialConn(ctx, addr, creds)
+// DialMemory builds a contracts.Memory proxy over the gRPC address of ann. The
+// proxy satisfies contracts.Provisioner, contracts.Locator and contracts.Deleter
+// exactly when ann declares them in Memory. creds selects transport security (nil
+// = plaintext loopback). It returns the context error when ctx is already done.
+// When creds is nil, it also returns *PlaintextDialError when the address is not
+// loopback, and a wrapped address error when the address has no port.
+func DialMemory(ctx context.Context, ann Announcement, creds credentials.TransportCredentials) (contracts.Memory, error) {
+	conn, err := dialConn(ctx, ann.GrpcAddr, creds)
 	if err != nil {
 		return nil, err
 	}
 	proxy := NewMemoryProxy(pb.NewPluginClient(conn))
 	proxy.dialed = conn
-	return proxy, nil
+	return memoryWithCapabilities(proxy, ann.Memory), nil
 }
 
 // DialOrchestrator builds a contracts.Orchestrator proxy over the plugin's gRPC
