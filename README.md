@@ -58,7 +58,10 @@ Adding a method never touches the `.proto`. The method name and a JSON argument
 tuple ride inside `MethodEnvelope`.
 
 `ResultEnvelope.error` is an in-band domain error. A peer being down surfaces as
-the gRPC error instead. The errors a caller tells apart (budget, approval sentinels, a missing note as `fs.ErrNotExist`) keep matching with `errors.Is` or `errors.As` on the client side.
+the gRPC error instead. The errors a caller tells apart (budget, approval
+sentinels, `fs.ErrNotExist`) keep matching with `errors.Is` or `errors.As` on
+the client side, on every port: an error carries one kind, and a budget or
+approval error wins over `fs.ErrNotExist`.
 
 ## Remote approval stream
 
