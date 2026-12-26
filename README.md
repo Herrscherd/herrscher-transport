@@ -78,21 +78,23 @@ reads the type assertions on the instance:
 
 ```go
 ann := transport.Announcement{
-	Kind:     transport.PortMemory,
+	Kind:     "sqlite",
+	Category: contracts.CategoryMemory,
 	GrpcAddr: addr,
 	Memory:   transport.MemoryCapabilitiesOf(real),
 }
 ```
 
-The announcement is sealed and carries the up-to-date declaration. A watcher
-that opens it and dials with `DialMemory(ctx, ann, creds)` gets a proxy that
-satisfies exactly the declared capabilities. An announcement carrying a
-capability the transport does not know is refused with `ErrMalformedAnnouncement`.
+The sealed announcement carries that declaration. A watcher that opens it and
+dials with `DialMemory(ctx, ann, creds)` gets a proxy that satisfies exactly the
+declared capabilities. An announcement carrying a capability the transport does
+not know is refused with `ErrMalformedAnnouncement`.
 
 The `capabilitygen` tool generates `MemoryCapabilitiesOf` and the proxy
 combinations from the `-capability` flags of the directive in `doc.go`. Adding a
-capability means adding its flag and its hand-written type in
-`memory_capabilities.go`, which fails to compile until the type exists.
+capability means adding its flag, its hand-written type in
+`memory_capabilities.go` and its methods in `memory_skeleton.go`. The build fails
+without the type, and a test fails without the methods.
 
 `Location` returned by `Locate` describes the plugin's machine. Its `File` is
 therefore not necessarily openable on the host.

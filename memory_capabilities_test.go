@@ -7,6 +7,7 @@ import (
 	"go/build"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -109,44 +110,44 @@ func allCapabilities(rec *capabilityRecord) contracts.Memory {
 	}{&fakeMem{}, provisionerFake{rec}, locatorFake{rec}, deleterFake{rec}}
 }
 
-func dialDeclared(t *testing.T, instance contracts.Memory) contracts.Memory {
-	t.Helper()
-	lis := listenLoopback(t)
+func dialDeclared(tb testing.TB, instance contracts.Memory) contracts.Memory {
+	tb.Helper()
+	lis := listenLoopback(tb)
 	s := grpc.NewServer()
-	registerMemory(t, newRouter(t, s), instance)
-	serveInBackground(t, s, lis)
+	registerMemory(tb, newRouter(tb, s), instance)
+	serveInBackground(tb, s, lis)
 	ann := Announcement{GrpcAddr: lis.Addr().String(), Memory: MemoryCapabilitiesOf(instance)}
-	mem, err := DialMemory(t.Context(), ann, nil)
+	mem, err := DialMemory(tb.Context(), ann, nil)
 	if err != nil {
-		t.Fatalf("DialMemory: %v", err)
+		tb.Fatalf("DialMemory: %v", err)
 	}
-	t.Cleanup(func() { closeOrFail(t, mem) })
+	tb.Cleanup(func() { closeOrFail(tb, mem) })
 	return mem
 }
 
-func asProvisioner(t *testing.T, mem contracts.Memory) contracts.Provisioner {
-	t.Helper()
+func asProvisioner(tb testing.TB, mem contracts.Memory) contracts.Provisioner {
+	tb.Helper()
 	provisioner, ok := mem.(contracts.Provisioner)
 	if !ok {
-		t.Fatal("proxy does not satisfy contracts.Provisioner")
+		tb.Fatal("proxy does not satisfy contracts.Provisioner")
 	}
 	return provisioner
 }
 
-func asLocator(t *testing.T, mem contracts.Memory) contracts.Locator {
-	t.Helper()
+func asLocator(tb testing.TB, mem contracts.Memory) contracts.Locator {
+	tb.Helper()
 	locator, ok := mem.(contracts.Locator)
 	if !ok {
-		t.Fatal("proxy does not satisfy contracts.Locator")
+		tb.Fatal("proxy does not satisfy contracts.Locator")
 	}
 	return locator
 }
 
-func asDeleter(t *testing.T, mem contracts.Memory) contracts.Deleter {
-	t.Helper()
+func asDeleter(tb testing.TB, mem contracts.Memory) contracts.Deleter {
+	tb.Helper()
 	deleter, ok := mem.(contracts.Deleter)
 	if !ok {
-		t.Fatal("proxy does not satisfy contracts.Deleter")
+		tb.Fatal("proxy does not satisfy contracts.Deleter")
 	}
 	return deleter
 }
@@ -190,11 +191,11 @@ func TestMemoryProxyRelaysEnsureProject(t *testing.T) {
 func TestMemoryProxyRelaysEnsureAgent(t *testing.T) {
 	rec := &capabilityRecord{}
 	provisioner := asProvisioner(t, dialDeclared(t, allCapabilities(rec)))
-	if err := provisioner.EnsureAgent(t.Context(), "agents/shan", "Shan"); err != nil {
+	if err := provisioner.EnsureAgent(t.Context(), "agents/reviewer", "Reviewer"); err != nil {
 		t.Fatalf("EnsureAgent: %v", err)
 	}
-	if rec.agentKey != "agents/shan" || rec.agentTitle != "Shan" {
-		t.Fatalf("EnsureAgent args = (%q, %q), want (agents/shan, Shan)", rec.agentKey, rec.agentTitle)
+	if rec.agentKey != "agents/reviewer" || rec.agentTitle != "Reviewer" {
+		t.Fatalf("EnsureAgent args = (%q, %q), want (agents/reviewer, Reviewer)", rec.agentKey, rec.agentTitle)
 	}
 }
 
@@ -253,7 +254,7 @@ func TestMemoryProxyReturnsThePluginError(t *testing.T) {
 
 func TestMemorySkeletonRefusesMethodOfMissingCapability(t *testing.T) {
 	srv := &memoryServer{real: &fakeMem{}}
-	for _, method := range []string{methodEnsureProject, methodEnsureAgent, methodLocate, methodDelete} {
+	for _, method := range capabilityMethods(t) {
 		t.Run(method, func(t *testing.T) {
 			res, err := srv.Call(t.Context(), &pb.MethodEnvelope{Port: PortMemory, Method: method})
 			if err != nil {
@@ -267,22 +268,56 @@ func TestMemorySkeletonRefusesMethodOfMissingCapability(t *testing.T) {
 	}
 }
 
+func TestMemorySkeletonAnswersEveryMethodOfTheTableCapabilities(t *testing.T) {
+	srv := &memoryServer{real: allCapabilities(&capabilityRecord{})}
+	for _, method := range capabilityMethods(t) {
+		t.Run(method, func(t *testing.T) {
+			res, err := srv.Call(t.Context(), &pb.MethodEnvelope{Port: PortMemory, Method: method})
+			if err != nil {
+				t.Fatalf("Call: %v", err)
+			}
+			if res.Error == (&UnknownMethodError{Service: PortMemory, Method: method}).Error() {
+				t.Fatalf("skeleton does not know %s: add its case to memoryServer.Call", method)
+			}
+		})
+	}
+}
+
 func TestContractsMemoryInterfacesAreTheTableOnes(t *testing.T) {
-	table := declaredCapabilities(t)
-	contractsDir := contractsMemoryDir(t)
-	declared := interfacesDeclaredIn(t, filepath.Join(contractsDir, "memory.go"))
-	want := append([]string{"Memory", "CurationHook"}, table...)
+	declared := slices.Sorted(maps.Keys(contractsMemoryInterfaces(t)))
+	want := append([]string{"Memory", "CurationHook"}, declaredCapabilities(t)...)
 	slices.Sort(want)
 	if !slices.Equal(declared, want) {
 		t.Fatalf("interfaces of contracts memory.go = %v, want %v: a new capability must be added to the go:generate table in doc.go", declared, want)
 	}
 }
 
-func declaredCapabilities(t *testing.T) []string {
-	t.Helper()
+func capabilityMethods(tb testing.TB) []string {
+	tb.Helper()
+	interfaces := contractsMemoryInterfaces(tb)
+	var methods []string
+	for _, capability := range declaredCapabilities(tb) {
+		declaration, ok := interfaces[capability]
+		if !ok {
+			tb.Fatalf("contracts memory.go declares no interface %s", capability)
+		}
+		for _, method := range declaration.Methods.List {
+			for _, name := range method.Names {
+				methods = append(methods, name.Name)
+			}
+		}
+	}
+	if len(methods) == 0 {
+		tb.Fatal("the table capabilities declare no method")
+	}
+	return methods
+}
+
+func declaredCapabilities(tb testing.TB) []string {
+	tb.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), "doc.go", nil, parser.ParseComments)
 	if err != nil {
-		t.Fatalf("parse doc.go: %v", err)
+		tb.Fatalf("parse doc.go: %v", err)
 	}
 	for _, group := range file.Comments {
 		for _, comment := range group.List {
@@ -291,7 +326,7 @@ func declaredCapabilities(t *testing.T) []string {
 			}
 		}
 	}
-	t.Fatal("doc.go holds no capabilitygen go:generate directive")
+	tb.Fatal("doc.go holds no capabilitygen go:generate directive")
 	return nil
 }
 
@@ -305,31 +340,25 @@ func capabilityFlagValues(words []string) []string {
 	return names
 }
 
-func contractsMemoryDir(t *testing.T) string {
-	t.Helper()
+func contractsMemoryInterfaces(tb testing.TB) map[string]*ast.InterfaceType {
+	tb.Helper()
 	pkg, err := build.Import("github.com/Herrscherd/herrscher-contracts", ".", build.FindOnly)
 	if err != nil {
-		t.Fatalf("locate herrscher-contracts: %v", err)
+		tb.Fatalf("locate herrscher-contracts: %v", err)
 	}
-	return pkg.Dir
-}
-
-func interfacesDeclaredIn(t *testing.T, path string) []string {
-	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(pkg.Dir, "memory.go"), nil, 0)
 	if err != nil {
-		t.Fatalf("parse %s: %v", path, err)
+		tb.Fatalf("parse contracts memory.go: %v", err)
 	}
-	var names []string
+	interfaces := make(map[string]*ast.InterfaceType)
 	for _, decl := range file.Decls {
 		for _, spec := range declaredTypes(decl) {
-			if _, isInterface := spec.Type.(*ast.InterfaceType); isInterface {
-				names = append(names, spec.Name.Name)
+			if declaration, isInterface := spec.Type.(*ast.InterfaceType); isInterface {
+				interfaces[spec.Name.Name] = declaration
 			}
 		}
 	}
-	slices.Sort(names)
-	return names
+	return interfaces
 }
 
 func declaredTypes(decl ast.Decl) []*ast.TypeSpec {

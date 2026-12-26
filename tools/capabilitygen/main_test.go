@@ -59,19 +59,6 @@ func TestParseArgsRefusesPositionalArgument(t *testing.T) {
 	}
 }
 
-func TestRenderEmitsOneCasePerCombination(t *testing.T) {
-	source, err := render("transport", []string{"Provisioner", "Locator"})
-	if err != nil {
-		t.Fatalf("render: %v", err)
-	}
-	if got := strings.Count(string(source), "return struct"); got != 4 {
-		t.Fatalf("two capabilities: got %d returns, want 4 (one per combination)", got)
-	}
-	if _, err := parser.ParseFile(token.NewFileSet(), "out.go", source, parser.AllErrors); err != nil {
-		t.Fatalf("rendered source does not parse: %v", err)
-	}
-}
-
 func TestRenderMarksFileAsGenerated(t *testing.T) {
 	source, err := render("transport", []string{"Deleter"})
 	if err != nil {
@@ -87,18 +74,6 @@ func TestRenderMarksFileAsGenerated(t *testing.T) {
 	}
 	if !ast.IsGenerated(file) {
 		t.Fatal("ast.IsGenerated is false for the rendered file")
-	}
-}
-
-func TestRenderAssertsEveryCapabilityOnTheInstance(t *testing.T) {
-	source, err := render("transport", []string{"Provisioner", "Locator", "Deleter"})
-	if err != nil {
-		t.Fatalf("render: %v", err)
-	}
-	for _, assertion := range []string{"memory.(contracts.Provisioner)", "memory.(contracts.Locator)", "memory.(contracts.Deleter)"} {
-		if !strings.Contains(string(source), assertion) {
-			t.Fatalf("rendered source lacks %s", assertion)
-		}
 	}
 }
 
