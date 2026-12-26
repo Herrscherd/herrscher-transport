@@ -159,7 +159,7 @@ func TestMTLSRoundTrip(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	s := grpc.NewServer(grpc.Creds(sc))
-	registerMemory(t, newRouter(t, s), &fakeMem{})
+	RegisterMemorySkeleton(s, &fakeMem{})
 	serveInBackground(t, s, lis)
 	t.Cleanup(s.Stop)
 
@@ -192,7 +192,7 @@ func TestMTLSRejectsNoClientCert(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	s := grpc.NewServer(grpc.Creds(sc))
-	registerMemory(t, newRouter(t, s), &fakeMem{})
+	RegisterMemorySkeleton(s, &fakeMem{})
 	serveInBackground(t, s, lis)
 	t.Cleanup(s.Stop)
 
@@ -205,6 +205,42 @@ func TestMTLSRejectsNoClientCert(t *testing.T) {
 	defer closeOrFail(t, mem)
 	if err := mem.Record(ctx, contracts.Node{Key: "k"}); err == nil {
 		t.Fatal("a plaintext client must be rejected by the mTLS server, got a successful Record")
+	}
+}
+
+func TestMTLSRejectsAClientCertificateFromAnotherCA(t *testing.T) {
+	dir := genCertPair(t)
+	serverTLS := TLSConfig{CAFile: filepath.Join(dir, "ca.pem"), CertFile: filepath.Join(dir, "server.pem"), KeyFile: filepath.Join(dir, "server-key.pem")}
+	otherDir := genCertPair(t)
+	clientTLS := TLSConfig{CAFile: serverTLS.CAFile, CertFile: filepath.Join(otherDir, "client.pem"), KeyFile: filepath.Join(otherDir, "client-key.pem")}
+
+	sc, err := serverTLS.ServerCredentials()
+	if err != nil {
+		t.Fatalf("server creds: %v", err)
+	}
+	fake := &fakeMem{}
+	lis := listenLoopback(t)
+	s := grpc.NewServer(grpc.Creds(sc))
+	RegisterMemorySkeleton(s, fake)
+	serveInBackground(t, s, lis)
+
+	cc, err := clientTLS.ClientCredentials()
+	if err != nil {
+		t.Fatalf("client creds: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	mem, err := DialMemory(ctx, Announcement{GrpcAddr: lis.Addr().String()}, cc)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer closeOrFail(t, mem)
+	if err := mem.Record(ctx, contracts.Node{Key: "k"}); err == nil || ctx.Err() != nil {
+		t.Fatalf("a client certificate from another CA must be refused by the server, got %v (context: %v)", err, ctx.Err())
+	}
+	s.Stop()
+	if fake.recorded.Key != "" {
+		t.Fatalf("the refused client reached the memory: %+v", fake.recorded)
 	}
 }
 

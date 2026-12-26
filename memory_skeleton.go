@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"google.golang.org/grpc"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
@@ -29,10 +30,10 @@ type memoryServer struct {
 	real contracts.Memory
 }
 
-// RegisterMemorySkeleton wires a real Memory object behind the generic service. It
-// returns ErrPortRegistered when the memory port is already registered on r.
-func RegisterMemorySkeleton(r *PluginRouter, impl contracts.Memory) error {
-	return r.add(PortMemory, &memoryServer{real: impl})
+// RegisterMemorySkeleton serves impl behind the Plugin service of server. Call it
+// once per server and before Serve: grpc exits the process on any other registration.
+func RegisterMemorySkeleton(server *grpc.Server, impl contracts.Memory) {
+	pb.RegisterPluginServer(server, &memoryServer{real: impl})
 }
 
 func fail(err error) (*pb.ResultEnvelope, error) {

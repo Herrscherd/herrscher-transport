@@ -114,7 +114,7 @@ func dialDeclared(tb testing.TB, instance contracts.Memory) contracts.Memory {
 	tb.Helper()
 	lis := listenLoopback(tb)
 	s := grpc.NewServer()
-	registerMemory(tb, newRouter(tb, s), instance)
+	RegisterMemorySkeleton(s, instance)
 	serveInBackground(tb, s, lis)
 	ann := Announcement{GrpcAddr: lis.Addr().String(), Memory: MemoryCapabilitiesOf(instance)}
 	mem, err := DialMemory(tb.Context(), ann, nil)
