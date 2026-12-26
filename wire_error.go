@@ -3,6 +3,7 @@ package transport
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -12,6 +13,7 @@ const (
 	wireErrorKindTooManyApprovals = "approval_too_many"
 	wireErrorKindInvalidApproval  = "approval_invalid"
 	wireErrorKindApprovalTooLarge = "approval_too_large"
+	wireErrorKindNotExist         = "not_exist"
 )
 
 type wireError struct {
@@ -23,7 +25,7 @@ func encodeWireError(err error) []byte {
 	if payload := encodeBudgetError(err); payload != nil {
 		return payload
 	}
-	return encodeApprovalError(err)
+	return encodeKindError(err)
 }
 
 func encodeBudgetError(err error) []byte {
@@ -42,8 +44,8 @@ func encodeBudgetError(err error) []byte {
 	return payload
 }
 
-func encodeApprovalError(err error) []byte {
-	kind := approvalWireKindOf(err)
+func encodeKindError(err error) []byte {
+	kind := wireKindOf(err)
 	if kind == "" {
 		return nil
 	}
@@ -54,7 +56,7 @@ func encodeApprovalError(err error) []byte {
 	return payload
 }
 
-func approvalWireKindOf(err error) string {
+func wireKindOf(err error) string {
 	switch {
 	case errors.Is(err, ErrTooManyApprovals):
 		return wireErrorKindTooManyApprovals
@@ -62,6 +64,8 @@ func approvalWireKindOf(err error) string {
 		return wireErrorKindInvalidApproval
 	case errors.Is(err, ErrApprovalTooLarge):
 		return wireErrorKindApprovalTooLarge
+	case errors.Is(err, fs.ErrNotExist):
+		return wireErrorKindNotExist
 	}
 	return ""
 }
@@ -91,6 +95,9 @@ func decodeWireError(payload []byte, message string) error {
 		if err := Unmarshal(wire.Data, &budget); err == nil {
 			return &budget
 		}
+	}
+	if wire.Kind == wireErrorKindNotExist {
+		return &remoteError{message: message, cause: fs.ErrNotExist}
 	}
 	if sentinel := approvalSentinelOf(wire.Kind); sentinel != nil {
 		return sentinel

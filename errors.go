@@ -136,8 +136,13 @@ func (e *CAFileError) Notice() contracts.Notice {
 
 type remoteError struct {
 	message string
+	cause   error
 }
 
 func (e *remoteError) Error() string {
 	return e.message
+}
+
+func (e *remoteError) Unwrap() error {
+	return e.cause
 }

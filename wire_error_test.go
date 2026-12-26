@@ -3,6 +3,8 @@ package transport
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"net"
 	"testing"
 
@@ -54,5 +56,71 @@ func TestUntypedErrorKeepsFlatMessage(t *testing.T) {
 	var remote *remoteError
 	if !errors.As(got, &remote) || remote.message != "transport: unknown port \"nope\"" {
 		t.Fatalf("flat message lost: %v", got)
+	}
+}
+
+type missingNoteMem struct{ fakeMem }
+
+func (m *missingNoteMem) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+	return contracts.Subgraph{}, fmt.Errorf("obsidian: note %q: %w", key, fs.ErrNotExist)
+}
+
+func TestMissingNoteStaysNotExistAcrossTheWire(t *testing.T) {
+	proxy := &MemoryProxy{client: dialSkeleton(t, &missingNoteMem{})}
+
+	_, err := proxy.Recall(context.Background(), "facts/x", 1)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Recall across the proxy: errors.Is(err, fs.ErrNotExist) = false, got %T (%v)", err, err)
+	}
+	if want := `obsidian: note "facts/x": file does not exist`; err.Error() != want {
+		t.Fatalf("plugin message lost: got %q, want %q", err.Error(), want)
+	}
+}
+
+func TestUntypedErrorDoesNotBecomeNotExist(t *testing.T) {
+	res, err := fail(errors.New(`obsidian: note "facts/x" does not exist in this vault`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := decodeWireError(res.JsonPayload, res.Error)
+	if errors.Is(got, fs.ErrNotExist) {
+		t.Fatalf("untyped error matched fs.ErrNotExist: %v", got)
+	}
+	if got.Error() != res.Error {
+		t.Fatalf("flat message lost: got %q, want %q", got.Error(), res.Error)
+	}
+}
+
+func TestBudgetAndApprovalWinOverNotExist(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		kept func(error) bool
+	}{
+		{
+			name: "budget",
+			err:  fmt.Errorf("%w: %w", &contracts.BudgetError{Key: "facts/x", Runes: 900, Limit: 400}, fs.ErrNotExist),
+			kept: func(got error) bool {
+				var budget *contracts.BudgetError
+				return errors.As(got, &budget)
+			},
+		},
+		{
+			name: "approval",
+			err:  fmt.Errorf("%w: %w", ErrTooManyApprovals, fs.ErrNotExist),
+			kept: func(got error) bool { return errors.Is(got, ErrTooManyApprovals) },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := fail(tc.err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := decodeWireError(res.JsonPayload, res.Error)
+			if !tc.kept(got) || errors.Is(got, fs.ErrNotExist) {
+				t.Fatalf("one kind per error: %s must win over not_exist, got %T (%v)", tc.name, got, got)
+			}
+		})
 	}
 }
