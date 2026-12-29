@@ -4,18 +4,18 @@ import (
 	"context"
 	"io"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
 
-// MemoryProxy is a contracts.Memory backed by a remote plugin over gRPC.
+// MemoryProxy is a memory.Memory backed by a remote plugin over gRPC.
 type MemoryProxy struct {
 	client pb.PluginClient
 	dialed io.Closer
 }
 
-var _ contracts.Memory = (*MemoryProxy)(nil)
+var _ memory.Memory = (*MemoryProxy)(nil)
 
 // NewMemoryProxy builds a proxy over an established Plugin client.
 func NewMemoryProxy(c pb.PluginClient) *MemoryProxy { return &MemoryProxy{client: c} }
@@ -36,31 +36,31 @@ func (p *MemoryProxy) call(ctx context.Context, method string, args ...any) (*pb
 }
 
 // Recall returns the subgraph around key, up to depth links away, as the remote memory computes it.
-func (p *MemoryProxy) Recall(ctx context.Context, key string, depth int) (contracts.Subgraph, error) {
+func (p *MemoryProxy) Recall(ctx context.Context, key string, depth int) (memory.Subgraph, error) {
 	res, err := p.call(ctx, methodRecall, key, depth)
 	if err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
-	var out contracts.Subgraph
+	var out memory.Subgraph
 	if err := decodeArgs(res.JsonPayload, &out); err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
 	return out, nil
 }
 
 // Record stores n in the remote memory.
-func (p *MemoryProxy) Record(ctx context.Context, n contracts.Node) error {
+func (p *MemoryProxy) Record(ctx context.Context, n memory.Node) error {
 	_, err := p.call(ctx, methodRecord, n)
 	return err
 }
 
 // Search returns the nodes of the remote memory that match q.
-func (p *MemoryProxy) Search(ctx context.Context, q contracts.Query) ([]contracts.Node, error) {
+func (p *MemoryProxy) Search(ctx context.Context, q memory.Query) ([]memory.Node, error) {
 	res, err := p.call(ctx, methodSearch, q)
 	if err != nil {
 		return nil, err
 	}
-	var out []contracts.Node
+	var out []memory.Node
 	if err := decodeArgs(res.JsonPayload, &out); err != nil {
 		return nil, err
 	}

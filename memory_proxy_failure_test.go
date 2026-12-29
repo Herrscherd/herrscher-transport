@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
@@ -28,7 +29,7 @@ func TestProxyErrorsWhenPeerDown(t *testing.T) {
 	s.Stop()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := proxy.Record(ctx, contracts.Node{Key: "k"}); err == nil {
+	if err := proxy.Record(ctx, memory.Node{Key: "k"}); err == nil {
 		t.Fatal("expected error when peer is down, got nil")
 	}
 }
@@ -44,13 +45,13 @@ func TestDialMemoryCloseReleasesConn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	if err := mem.Record(context.Background(), contracts.Node{Key: "k"}); err != nil {
+	if err := mem.Record(context.Background(), memory.Node{Key: "k"}); err != nil {
 		t.Fatalf("record before close: %v", err)
 	}
 	if err := mem.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-	if err := mem.Record(context.Background(), contracts.Node{Key: "k2"}); err == nil {
+	if err := mem.Record(context.Background(), memory.Node{Key: "k2"}); err == nil {
 		t.Fatal("expected error after Close released the connection, got nil")
 	}
 }

@@ -13,8 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"google.golang.org/grpc"
+
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
@@ -26,7 +27,7 @@ type capabilityRecord struct {
 	agentTitle   string
 	locatedKey   string
 	deletedKey   string
-	location     contracts.Location
+	location     memory.Location
 	err          error
 }
 
@@ -44,7 +45,7 @@ func (f provisionerFake) EnsureAgent(_ context.Context, key, title string) error
 
 type locatorFake struct{ rec *capabilityRecord }
 
-func (f locatorFake) Locate(_ context.Context, key string) (contracts.Location, error) {
+func (f locatorFake) Locate(_ context.Context, key string) (memory.Location, error) {
 	f.rec.locatedKey = key
 	return f.rec.location, f.rec.err
 }
@@ -59,7 +60,7 @@ func (f deleterFake) Delete(_ context.Context, key string) error {
 type combination struct {
 	name     string
 	declared MemoryCapabilities
-	instance contracts.Memory
+	instance memory.Memory
 }
 
 func combinations(rec *capabilityRecord) []combination {
@@ -101,7 +102,7 @@ func combinations(rec *capabilityRecord) []combination {
 	}
 }
 
-func allCapabilities(rec *capabilityRecord) contracts.Memory {
+func allCapabilities(rec *capabilityRecord) memory.Memory {
 	return struct {
 		*fakeMem
 		provisionerFake
@@ -110,7 +111,7 @@ func allCapabilities(rec *capabilityRecord) contracts.Memory {
 	}{&fakeMem{}, provisionerFake{rec}, locatorFake{rec}, deleterFake{rec}}
 }
 
-func dialDeclared(tb testing.TB, instance contracts.Memory) contracts.Memory {
+func dialDeclared(tb testing.TB, instance memory.Memory) memory.Memory {
 	tb.Helper()
 	lis := listenLoopback(tb)
 	s := grpc.NewServer()
@@ -125,29 +126,29 @@ func dialDeclared(tb testing.TB, instance contracts.Memory) contracts.Memory {
 	return mem
 }
 
-func asProvisioner(tb testing.TB, mem contracts.Memory) contracts.Provisioner {
+func asProvisioner(tb testing.TB, mem memory.Memory) memory.Provisioner {
 	tb.Helper()
-	provisioner, ok := mem.(contracts.Provisioner)
+	provisioner, ok := mem.(memory.Provisioner)
 	if !ok {
-		tb.Fatal("proxy does not satisfy contracts.Provisioner")
+		tb.Fatal("proxy does not satisfy memory.Provisioner")
 	}
 	return provisioner
 }
 
-func asLocator(tb testing.TB, mem contracts.Memory) contracts.Locator {
+func asLocator(tb testing.TB, mem memory.Memory) memory.Locator {
 	tb.Helper()
-	locator, ok := mem.(contracts.Locator)
+	locator, ok := mem.(memory.Locator)
 	if !ok {
-		tb.Fatal("proxy does not satisfy contracts.Locator")
+		tb.Fatal("proxy does not satisfy memory.Locator")
 	}
 	return locator
 }
 
-func asDeleter(tb testing.TB, mem contracts.Memory) contracts.Deleter {
+func asDeleter(tb testing.TB, mem memory.Memory) memory.Deleter {
 	tb.Helper()
-	deleter, ok := mem.(contracts.Deleter)
+	deleter, ok := mem.(memory.Deleter)
 	if !ok {
-		tb.Fatal("proxy does not satisfy contracts.Deleter")
+		tb.Fatal("proxy does not satisfy memory.Deleter")
 	}
 	return deleter
 }
@@ -166,9 +167,9 @@ func TestDialMemorySatisfiesExactlyTheDeclaredCapabilities(t *testing.T) {
 	for _, c := range combinations(&capabilityRecord{}) {
 		t.Run(c.name, func(t *testing.T) {
 			mem := dialDeclared(t, c.instance)
-			_, provisioner := mem.(contracts.Provisioner)
-			_, locator := mem.(contracts.Locator)
-			_, deleter := mem.(contracts.Deleter)
+			_, provisioner := mem.(memory.Provisioner)
+			_, locator := mem.(memory.Locator)
+			_, deleter := mem.(memory.Deleter)
 			got := MemoryCapabilities{Provisioner: provisioner, Locator: locator, Deleter: deleter}
 			if got != c.declared {
 				t.Fatalf("proxy satisfies %+v, want %+v", got, c.declared)
@@ -200,7 +201,7 @@ func TestMemoryProxyRelaysEnsureAgent(t *testing.T) {
 }
 
 func TestMemoryProxyRelaysLocate(t *testing.T) {
-	want := contracts.Location{Link: "obsidian://open?vault=notes", File: "/plugin/notes/x.md"}
+	want := memory.Location{Link: "obsidian://open?vault=notes", File: "/plugin/notes/x.md"}
 	rec := &capabilityRecord{location: want}
 	locator := asLocator(t, dialDeclared(t, allCapabilities(rec)))
 	got, err := locator.Locate(t.Context(), "sessions/x")
@@ -342,9 +343,9 @@ func capabilityFlagValues(words []string) []string {
 
 func contractsMemoryInterfaces(tb testing.TB) map[string]*ast.InterfaceType {
 	tb.Helper()
-	pkg, err := build.Import("github.com/Herrscherd/herrscher-contracts", ".", build.FindOnly)
+	pkg, err := build.Import("github.com/Herrscherd/herrscher-contracts/memory", ".", build.FindOnly)
 	if err != nil {
-		tb.Fatalf("locate herrscher-contracts: %v", err)
+		tb.Fatalf("locate herrscher-contracts/memory: %v", err)
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(pkg.Dir, "memory.go"), nil, 0)
 	if err != nil {

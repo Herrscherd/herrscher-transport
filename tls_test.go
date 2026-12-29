@@ -18,9 +18,11 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"google.golang.org/grpc"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 func TestTLSConfigValidate(t *testing.T) {
@@ -174,7 +176,7 @@ func TestMTLSRoundTrip(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 	defer closeOrFail(t, mem)
-	if err := mem.Record(ctx, contracts.Node{Key: "k"}); err != nil {
+	if err := mem.Record(ctx, memory.Node{Key: "k"}); err != nil {
 		t.Fatalf("mTLS Record should succeed, got %v", err)
 	}
 }
@@ -203,7 +205,7 @@ func TestMTLSRejectsNoClientCert(t *testing.T) {
 		return
 	}
 	defer closeOrFail(t, mem)
-	if err := mem.Record(ctx, contracts.Node{Key: "k"}); err == nil {
+	if err := mem.Record(ctx, memory.Node{Key: "k"}); err == nil {
 		t.Fatal("a plaintext client must be rejected by the mTLS server, got a successful Record")
 	}
 }
@@ -235,7 +237,7 @@ func TestMTLSRejectsAClientCertificateFromAnotherCA(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 	defer closeOrFail(t, mem)
-	if err := mem.Record(ctx, contracts.Node{Key: "k"}); err == nil || ctx.Err() != nil {
+	if err := mem.Record(ctx, memory.Node{Key: "k"}); err == nil || ctx.Err() != nil {
 		t.Fatalf("a client certificate from another CA must be refused by the server, got %v (context: %v)", err, ctx.Err())
 	}
 	s.Stop()

@@ -2,7 +2,7 @@
 
 package transport
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import "github.com/Herrscherd/herrscher-contracts/memory"
 
 // MemoryCapabilities is the set of optional capabilities a memory serves.
 type MemoryCapabilities struct {
@@ -11,15 +11,15 @@ type MemoryCapabilities struct {
 	Deleter     bool
 }
 
-// MemoryCapabilitiesOf reports which optional capabilities memory serves, by type assertion.
-func MemoryCapabilitiesOf(memory contracts.Memory) MemoryCapabilities {
-	_, provisioner := memory.(contracts.Provisioner)
-	_, locator := memory.(contracts.Locator)
-	_, deleter := memory.(contracts.Deleter)
+// MemoryCapabilitiesOf reports which optional capabilities store serves, by type assertion.
+func MemoryCapabilitiesOf(store memory.Memory) MemoryCapabilities {
+	_, provisioner := store.(memory.Provisioner)
+	_, locator := store.(memory.Locator)
+	_, deleter := store.(memory.Deleter)
 	return MemoryCapabilities{Provisioner: provisioner, Locator: locator, Deleter: deleter}
 }
 
-func memoryWithCapabilities(proxy *MemoryProxy, caps MemoryCapabilities) contracts.Memory {
+func memoryWithCapabilities(proxy *MemoryProxy, caps MemoryCapabilities) memory.Memory {
 	switch caps {
 	case MemoryCapabilities{}:
 		return struct {
