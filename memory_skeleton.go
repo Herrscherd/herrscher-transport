@@ -3,8 +3,9 @@ package transport
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"google.golang.org/grpc"
+
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
@@ -27,12 +28,12 @@ const (
 type memoryServer struct {
 	pb.UnimplementedPluginServer
 
-	real contracts.Memory
+	real memory.Memory
 }
 
 // RegisterMemorySkeleton serves impl behind the Plugin service of server. Call it
 // once per server and before Serve: grpc exits the process on any other registration.
-func RegisterMemorySkeleton(server *grpc.Server, impl contracts.Memory) {
+func RegisterMemorySkeleton(server *grpc.Server, impl memory.Memory) {
 	pb.RegisterPluginServer(server, &memoryServer{real: impl})
 }
 
@@ -92,7 +93,7 @@ func (m *memoryServer) recall(ctx context.Context, env *pb.MethodEnvelope) (*pb.
 }
 
 func (m *memoryServer) record(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	var node contracts.Node
+	var node memory.Node
 	if err := decodeArgs(env.JsonPayload, &node); err != nil {
 		return fail(err)
 	}
@@ -103,7 +104,7 @@ func (m *memoryServer) record(ctx context.Context, env *pb.MethodEnvelope) (*pb.
 }
 
 func (m *memoryServer) search(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	var query contracts.Query
+	var query memory.Query
 	if err := decodeArgs(env.JsonPayload, &query); err != nil {
 		return fail(err)
 	}
@@ -141,7 +142,7 @@ func (m *memoryServer) unlink(ctx context.Context, env *pb.MethodEnvelope) (*pb.
 }
 
 func (m *memoryServer) ensureProject(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	provisioner, ok := m.real.(contracts.Provisioner)
+	provisioner, ok := m.real.(memory.Provisioner)
 	if !ok {
 		return unsupported(env)
 	}
@@ -156,7 +157,7 @@ func (m *memoryServer) ensureProject(ctx context.Context, env *pb.MethodEnvelope
 }
 
 func (m *memoryServer) ensureAgent(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	provisioner, ok := m.real.(contracts.Provisioner)
+	provisioner, ok := m.real.(memory.Provisioner)
 	if !ok {
 		return unsupported(env)
 	}
@@ -171,7 +172,7 @@ func (m *memoryServer) ensureAgent(ctx context.Context, env *pb.MethodEnvelope) 
 }
 
 func (m *memoryServer) locate(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	locator, ok := m.real.(contracts.Locator)
+	locator, ok := m.real.(memory.Locator)
 	if !ok {
 		return unsupported(env)
 	}
@@ -191,7 +192,7 @@ func (m *memoryServer) locate(ctx context.Context, env *pb.MethodEnvelope) (*pb.
 }
 
 func (m *memoryServer) deleteNode(ctx context.Context, env *pb.MethodEnvelope) (*pb.ResultEnvelope, error) {
-	deleter, ok := m.real.(contracts.Deleter)
+	deleter, ok := m.real.(memory.Deleter)
 	if !ok {
 		return unsupported(env)
 	}

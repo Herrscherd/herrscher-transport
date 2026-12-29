@@ -1,7 +1,7 @@
 # herrscher-transport
 
 **The wire between a host and a memory that runs in its own process.** It carries
-`contracts.Memory` from
+`memory.Memory` from
 [`contracts`](https://github.com/Herrscherd/herrscher-contracts) over
 JSON-over-gRPC, with NATS for discovery.
 
@@ -10,7 +10,7 @@ installable plugin, and it runs no server of its own.
 
 Status: live.
 
-Port carried: `contracts.Memory`, unary via `Plugin.Call`. No other port is
+Port carried: `memory.Memory`, unary via `Plugin.Call`. No other port is
 carried.
 
 ## Install
@@ -40,7 +40,7 @@ Call it once per server, before `Serve`. grpc exits the process on a second
 registration or on one made after `Serve`.
 
 The host dials it: `DialMemory(ctx, ann, creds)` returns a
-`contracts.Memory` proxy that owns its connection and releases it on `Close`.
+`memory.Memory` proxy that owns its connection and releases it on `Close`.
 The proxy only satisfies the optional memory capabilities the announcement
 declares (see [Memory capabilities](#memory-capabilities)).
 
@@ -55,12 +55,12 @@ wins over `fs.ErrNotExist`.
 
 ## Memory capabilities
 
-A memory plugin may implement optional capabilities beyond `contracts.Memory`.
+A memory plugin may implement optional capabilities beyond `memory.Memory`.
 The transport relays these memory capabilities:
 
-- `contracts.Provisioner` (`EnsureProject`, `EnsureAgent`)
-- `contracts.Locator` (`Locate`)
-- `contracts.Deleter` (`Delete`)
+- `memory.Provisioner` (`EnsureProject`, `EnsureAgent`)
+- `memory.Locator` (`Locate`)
+- `memory.Deleter` (`Delete`)
 
 A plugin declares what its memory implements with `MemoryCapabilitiesOf`, which
 reads the type assertions on the instance:

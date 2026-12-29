@@ -3,20 +3,20 @@ package transport
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 func TestCodecRoundTripNode(t *testing.T) {
-	in := contracts.Node{
-		Key: "sessions/x", Kind: contracts.KindSession, Title: "X",
-		Body: "hi", Links: []contracts.Link{{To: "a", Rel: "depends-on"}},
+	in := memory.Node{
+		Key: "sessions/x", Kind: memory.KindSession, Title: "X",
+		Body: "hi", Links: []memory.Link{{To: "a", Rel: "depends-on"}},
 		Meta: map[string]string{"k": "v"},
 	}
 	b, err := Marshal(in)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	var out contracts.Node
+	var out memory.Node
 	if err := Unmarshal(b, &out); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}

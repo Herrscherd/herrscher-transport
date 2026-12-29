@@ -4,25 +4,25 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
 
 type fakeMem struct {
-	recorded contracts.Node
-	recall   contracts.Subgraph
+	recorded memory.Node
+	recall   memory.Subgraph
 	closed   int
 	unlinked [2]string
 }
 
-func (f *fakeMem) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
-	f.recall.Root = contracts.Node{Key: key}
+func (f *fakeMem) Recall(_ context.Context, key string, _ int) (memory.Subgraph, error) {
+	f.recall.Root = memory.Node{Key: key}
 	return f.recall, nil
 }
-func (f *fakeMem) Record(_ context.Context, n contracts.Node) error { f.recorded = n; return nil }
-func (f *fakeMem) Search(_ context.Context, _ contracts.Query) ([]contracts.Node, error) {
-	return []contracts.Node{{Key: "hit"}}, nil
+func (f *fakeMem) Record(_ context.Context, n memory.Node) error { f.recorded = n; return nil }
+func (f *fakeMem) Search(_ context.Context, _ memory.Query) ([]memory.Node, error) {
+	return []memory.Node{{Key: "hit"}}, nil
 }
 func (f *fakeMem) Links(_ context.Context, _, _, _ string) error { return nil }
 func (f *fakeMem) Unlink(_ context.Context, from, to string) error {
@@ -34,7 +34,7 @@ func (f *fakeMem) Close() error { f.closed++; return nil }
 func TestMemorySkeletonRecord(t *testing.T) {
 	fake := &fakeMem{}
 	srv := &memoryServer{real: fake}
-	args := mustMarshal(t, []any{contracts.Node{Key: "sessions/x", Title: "X"}})
+	args := mustMarshal(t, []any{memory.Node{Key: "sessions/x", Title: "X"}})
 	res, err := srv.Call(context.Background(),
 		&pb.MethodEnvelope{Port: "memory", Method: "Record", JsonPayload: args})
 	if err != nil {
@@ -82,7 +82,7 @@ func TestMemorySkeletonRejectsShortArgTuple(t *testing.T) {
 func TestMemorySkeletonRejectsAnotherPort(t *testing.T) {
 	fake := &fakeMem{}
 	srv := &memoryServer{real: fake}
-	args := mustMarshal(t, []any{contracts.Node{Key: "sessions/x"}})
+	args := mustMarshal(t, []any{memory.Node{Key: "sessions/x"}})
 	res, err := srv.Call(context.Background(),
 		&pb.MethodEnvelope{Port: "nope", Method: "Record", JsonPayload: args})
 	if err != nil {

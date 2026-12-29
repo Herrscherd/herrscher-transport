@@ -8,17 +8,19 @@ import (
 	"net"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 
 	pb "github.com/Herrscherd/herrscher-transport/proto"
 )
 
 type budgetMem struct{ fakeMem }
 
-func (b *budgetMem) Record(_ context.Context, n contracts.Node) error {
+func (b *budgetMem) Record(_ context.Context, n memory.Node) error {
 	return &contracts.BudgetError{Key: n.Key, Runes: 900, Limit: 400}
 }
 
@@ -37,7 +39,7 @@ func TestTypedErrorSurvivesTheWire(t *testing.T) {
 	}
 	t.Cleanup(func() { closeOrFail(t, conn) })
 
-	err = NewMemoryProxy(pb.NewPluginClient(conn)).Record(context.Background(), contracts.Node{Key: "facts/x"})
+	err = NewMemoryProxy(pb.NewPluginClient(conn)).Record(context.Background(), memory.Node{Key: "facts/x"})
 	var budget *contracts.BudgetError
 	if !errors.As(err, &budget) {
 		t.Fatalf("want *contracts.BudgetError across the proxy, got %T (%v)", err, err)
@@ -61,8 +63,8 @@ func TestUntypedErrorKeepsFlatMessage(t *testing.T) {
 
 type missingNoteMem struct{ fakeMem }
 
-func (m *missingNoteMem) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, fmt.Errorf("obsidian: note %q: %w", key, fs.ErrNotExist)
+func (m *missingNoteMem) Recall(_ context.Context, key string, _ int) (memory.Subgraph, error) {
+	return memory.Subgraph{}, fmt.Errorf("obsidian: note %q: %w", key, fs.ErrNotExist)
 }
 
 func TestMissingNoteStaysNotExistAcrossTheWire(t *testing.T) {
